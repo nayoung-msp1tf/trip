@@ -124,7 +124,7 @@ dialog img { display: block; width: 100%; border-radius: 10px; border: 1px solid
 }
 .row + .row { border-top: 1px solid #f2f2f2; }
 .row:active { background: #f6f6f6; }
-.row .name { font-size: 15px; }
+.row .name { font-size: 15px; font-weight: 800; }
 .seg button.bcn { color: #e8710a; }
 .seg button.opo { color: #2e9b57; }
 .seg button:not(.on) { opacity: .5; }
@@ -149,3 +149,9 @@ dialog img { display: block; width: 100%; border-radius: 10px; border: 1px solid
 .notice { margin-top: 24px; text-align: center; color: #e5484d; font-size: 19px; font-weight: 800; line-height: 1.6; }
 .notice { margin: 16px 0 8px; }
 .intro { margin: 16px 4px 4px; font-size: 15px; font-weight: 600; line-height: 1.8; }
+
+/* 특별 영업 */
+.hours { font-size: 13px; color: #888; margin-top: 2px; }
+.today { flex: none; margin-left: 10px; font-size: 12px; font-weight: 700; color: #e5484d; background: #fdecec; padding: 3px 8px; border-radius: 999px; }
+.row.closed .main { opacity: .45; }
+.nw { white-space: nowrap; }

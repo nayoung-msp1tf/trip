@@ -129,13 +129,46 @@
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
   }
 
+  // 영업시간: 평소 시간 + 앞으로 남은 특별한 날 / 오늘 특별한 날이면 빨간 배지(휴무면 줄을 흐리게)
+  // 특별한 날 시간이 평소와 시작이 같으면 "~마감", 마감이 같으면 "시작~"으로 짧게
+  function shortHours(value, base) {
+    if (value === "휴무" || /,/.test(value) || /,/.test(base)) return value;
+    const [bOpen, bClose] = base.split(" · ")[0].split("–");
+    const [open, close] = value.split("–");
+    if (open === bOpen && close !== bClose) return `~${close}`;
+    if (close === bClose && open !== bOpen) return `${open}~`;
+    return value;
+  }
+
+  function hoursInfo(name) {
+    const info = TRIP.hours?.[name];
+    if (!info) return { line: "", badge: "", closed: false };
+    const base = info.base || "";
+    const special = k => shortHours(info[k], base);
+    const upcoming = Object.keys(info).filter(k => k !== "base" && k > today).sort()
+      .map(k => `${monthDay(k)} ${special(k)}`);
+    // 평소 시간 한 줄 + 특별한 날 한 줄. 조각마다 줄바꿈 안 되게 묶어서 "12/26 / ~01:00"처럼 끊기지 않게
+    const join = parts => parts.filter(Boolean).map(s => `<span class="nw">${esc(s)}</span>`).join(" · ");
+    const baseLine = join(base.split(" · "));
+    const specialLine = join(upcoming);
+    const todayValue = info[today];
+    return {
+      line: when(baseLine, `<span class="hours">${baseLine}</span>`) + when(specialLine, `<span class="hours">${specialLine}</span>`),
+      badge: when(todayValue, `<span class="today">오늘 ${esc(todayValue && special(today))}</span>`),
+      closed: todayValue === "휴무"
+    };
+  }
+
   function guideRow(cityKey, [name, note, linkValue, must]) {
     const href = placeLink(linkValue, name, cityKey);
-    const text = `<span class="main"><span class="name">${esc(name)}</span>${when(note, `<span class="sub">${esc(note)}</span>`)}</span>`;
-    const badge = when(must, `<span class="must">${MUST_LABEL}</span>`);
+    const hours = hoursInfo(name);
+    const noteLine = when(note, `<span class="sub">${esc(note)}</span>`);
+    const text = `<span class="main"><span class="name">${esc(name)}</span>${noteLine}${hours.line}</span>`;
+    const badges = hours.badge + when(must, `<span class="must">${MUST_LABEL}</span>`);
+    const cls = "row" + (hours.closed ? " closed" : "");
     return href
-      ? `<a class="row" href="${esc(href)}" target="_blank" rel="noopener">${text}${badge}<span class="go">↗</span></a>`
-      : `<div class="row">${text}${badge}</div>`;
+      ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${text}${badges}<span class="go">↗</span></a>`
+      : `<div class="${cls}">${text}${badges}</div>`;
   }
 
   function citySwitch(cityKeys, current) {
