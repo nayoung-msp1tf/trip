@@ -6,20 +6,31 @@ body {
 header { padding: 28px 20px 12px; max-width: 560px; margin: 0 auto; }
 h1 { font-size: 22px; font-weight: 700; }
 main { max-width: 560px; margin: 0 auto; padding: 0 16px 96px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
 
+/* 카드 */
 .item {
-  display: flex; flex-direction: column; position: relative;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; position: relative;
   background: #fff; border: 1px solid #eee; border-radius: 12px;
-  padding: 16px 40px 16px 16px; margin-bottom: 10px;
-  color: inherit; text-decoration: none;
+  padding: 14px 16px; margin-bottom: 8px; color: inherit; text-decoration: none;
 }
-a.item:active { background: #f3f3f3; }
+a.item, button.item { padding-right: 36px; }
+a.item:active, button.item:active { background: #f3f3f3; }
+.date { font-size: 14px; color: #888; min-width: 46px; font-variant-numeric: tabular-nums; }
+.date.red { color: #e5484d; }
+.logo {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+  border: 1px solid #e5e5e5; border-radius: 50%; font-size: 11px; font-weight: 700; color: #555;
+}
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .name { font-size: 16px; font-weight: 600; }
-.sub { font-size: 13px; color: #888; margin-top: 4px; }
-.note { font-size: 14px; color: #444; margin-top: 8px; line-height: 1.5; }
-.go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: #aaa; }
+.name.tent { color: #aaa; font-weight: 500; }
+.sub { font-size: 13px; color: #888; margin-top: 2px; }
+.time { font-size: 14px; color: #555; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.go { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #bbb; }
 .empty { color: #aaa; font-size: 14px; text-align: center; padding: 60px 0; }
 
+/* 하단 탭 */
 nav {
   position: fixed; left: 0; right: 0; bottom: 0;
   display: flex; background: #fff; border-top: 1px solid #eee;
@@ -30,9 +41,6 @@ nav a {
   font-size: 12px; color: #999; text-decoration: none; white-space: nowrap;
 }
 nav a.on { color: #111; font-weight: 700; }
-
-/* 버튼 기본 스타일 제거 */
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
 
 /* 달력 */
 .cal {
@@ -46,15 +54,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   font-size: 14px; border-radius: 50%; text-align: center;
 }
 .cal .has { background: #f0f0f0; font-weight: 700; }
-.cal .has:active { background: #e4e4e4; }
+.cal .green { background: #e3f3e6; }
+.cal > button:active { filter: brightness(.95); }
 .cal b:first-child, .cal .sun { color: #e5484d; }
 .cal b:last-child, .cal .sat { color: #3b6fe0; }
-
-/* 일정 목록 */
-.ev { flex-direction: row; align-items: center; gap: 14px; width: 100%; }
-.ev .date { font-size: 14px; color: #888; min-width: 40px; font-variant-numeric: tabular-nums; }
-.ev .date.red { color: #e5484d; }
-.ev:active { background: #f3f3f3; }
 
 /* 팝업 */
 dialog {
@@ -66,10 +69,47 @@ dialog::backdrop { background: rgba(0,0,0,.3); }
 dialog h2 { font-size: 18px; margin: 4px 0 16px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 15px; }
 dt { color: #888; }
-.wallet, .close {
+dialog img { display: block; width: 100%; border-radius: 10px; border: 1px solid #eee; }
+.btn {
   display: block; width: 100%; text-align: center; padding: 12px;
   border-radius: 10px; margin-top: 20px; font-size: 15px; text-decoration: none;
 }
-.wallet { background: #111; color: #fff; }
-.wallet + .close { margin-top: 8px; }
+.btn + .btn { margin-top: 8px; }
+.btn.dark { background: #111; color: #fff; }
 .close { background: #f3f3f3; }
+
+/* 도시 색 */
+.city { font-weight: 600; margin-right: 6px; }
+.bcn { color: #e8710a; }
+.opo { color: #2e9b57; }
+.icn { color: #2b9fd9; }
+.at { font-weight: 600; color: #555; margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+/* 가이드 (맛집/투어/마트) */
+.seg { display: flex; background: #efefef; border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.seg button { flex: 1; text-align: center; padding: 8px 0; border-radius: 8px; font-size: 14px; color: #888; }
+.seg button.on { background: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.sec { font-size: 13px; font-weight: 600; color: #888; margin: 20px 4px 8px; }
+.group { background: #fff; border: 1px solid #eee; border-radius: 12px; overflow: hidden; }
+.row {
+  display: flex; align-items: center; position: relative; min-height: 52px;
+  padding: 12px 36px 12px 16px; color: inherit; text-decoration: none;
+}
+.row + .row { border-top: 1px solid #f2f2f2; }
+.row:active { background: #f6f6f6; }
+.row .name { font-size: 15px; }
+.seg button.bcn { color: #e8710a; }
+.seg button.opo { color: #2e9b57; }
+.seg button:not(.on) { opacity: .5; }
+.icn { color: #2b9fd9; }
+.at { font-weight: 600; color: #555; margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+/* 환율 */
+.fx-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px 16px 16px; margin-bottom: 16px; text-align: center; }
+.fx-rate { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fx-meta { font-size: 13px; color: #888; margin-top: 6px; }
+.fx-btn { background: #f3f3f3; margin-top: 16px; }
+.fx-btn:disabled { color: #aaa; }
+.fx-row { justify-content: space-between; padding-right: 16px; font-variant-numeric: tabular-nums; }
+.eur { color: #888; font-size: 15px; }
+.krw { font-size: 16px; font-weight: 600; }
