@@ -3,6 +3,8 @@
   const $title = document.getElementById("title");
   const $nav = document.getElementById("tabs");
   const $pop = document.getElementById("pop");
+  // iPhone/iPad에서만 지갑 열기 버튼 표시 (shoebox:// 는 지갑 앱을 여는 비공식 주소)
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const byId = Object.fromEntries(TRIP.tabs.map(t => [t.id, t]));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ymd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -65,7 +67,8 @@
     $pop.innerHTML =
       `<div class="pop-date">${md(ev.date)}</div><h2>${esc(ev.title)}</h2>` +
       `<dl>${ev.info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` +
-      (ev.wallet ? `<a class="wallet" href="${esc(ev.wallet)}">Apple 지갑에 추가</a>` : "") +
+      (ev.wallet ? `<a class="wallet" href="${esc(ev.wallet)}">Apple 지갑에 추가</a>`
+        : isIOS ? `<a class="wallet" href="shoebox://">Apple 지갑 열기</a>` : "") +
       `<button class="close" value="close">닫기</button>`;
     $pop.showModal();
   });
