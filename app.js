@@ -1,152 +1,256 @@
 (() => {
-  const $list = document.getElementById("list");
+  // ── DOM
+  const $list = document.getElementById("list");   // 탭 내용이 그려지는 영역
   const $title = document.getElementById("title");
   const $nav = document.getElementById("tabs");
-  const $pop = document.getElementById("pop");
-  const WALLET = "shoebox://";  // Apple 지갑 앱을 여는 비공식 주소
+  const $popup = document.getElementById("popup");
+
+  const WALLET_URL = "shoebox://";  // Apple 지갑 앱을 여는 비공식 주소
   const isIOS = window.PREVIEW || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const byId = Object.fromEntries(TRIP.tabs.map(t => [t.id, t]));
+
+  // ── 작은 도우미
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const ymd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  // 지명 글자색: 바르셀로나(주황) · 인천(하늘) · 포르투(초록)
-  const PLACE = { "바르셀로나": "bcn", "인천": "icn", "포르투": "opo" };
-  const PLACE_RE = new RegExp(Object.keys(PLACE).join("|"), "g");
-  const tint = s => esc(s).replace(PLACE_RE, m => `<span class="${PLACE[m]}">${m}</span>`);
-  const md = s => { const d = ymd(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const when = (cond, html) => (cond ? html : "");                    // 조건이 참일 때만 HTML 조각
+  const parseDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const toDateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const monthDay = s => { const d = parseDate(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const titleOf = item => item.name ?? item.title;
+
+  // 지명 글자색: 바르셀로나(주황) · 인천(하늘) · 포르투(초록) — 호텔·항공에서만 사용
+  const PLACE_CLASS = { "바르셀로나": "bcn", "인천": "icn", "포르투": "opo" };
+  const PLACE_RE = new RegExp(Object.keys(PLACE_CLASS).join("|"), "g");
+  const colorPlaces = s => esc(s).replace(PLACE_RE, m => `<span class="${PLACE_CLASS[m]}">${m}</span>`);
+
+  // ── 항공편 연결: [항공]은 flights 목록 그대로, [일정]은 flight id로 같은 항공편의 날짜·제목·팝업 내용을 씀
+  const flightById = Object.fromEntries((TRIP.flights || []).map(f => [f.id, f]));
+  for (const tab of TRIP.tabs) {
+    if (tab.items === "flights") tab.items = TRIP.flights;
+    if (tab.events) tab.events = tab.events.map(ev => {
+      const f = flightById[ev.flight];
+      return f ? { date: f.date, title: f.name, info: f.info, image: f.image, wallet: f.wallet, ...ev } : ev;
+    });
+  }
+  const tabById = Object.fromEntries(TRIP.tabs.map(t => [t.id, t]));
+  const itemsOf = tab => tab.events || tab.items;
 
   $nav.innerHTML = TRIP.tabs.map(t => `<a href="#${t.id}" data-id="${t.id}">${esc(t.label)}</a>`).join("");
   document.title = TRIP.title;
 
   // ── 공통 카드: 날짜 · 로고 · 제목/설명 · 시간 · 화살표
-  function card(it, i, opt = {}) {
-    const pop = it.info || it.image;
-    const inner =
-      (it.date ? `<span class="date${it.holiday ? " red" : ""}">${md(it.date)}</span>` : "") +
-      (it.logo ? `<span class="logo">${esc(it.logo)}</span>` : "") +
-      `<span class="main"><span class="name${it.tentative ? " tent" : ""}">` +
-      (it.city ? `<span class="city ${TRIP.cities[it.city].cls}">${TRIP.cities[it.city].label}</span>` : "") +
-      (it.at ? `<span class="at">${esc(it.at)}</span>` : "") + `${opt.plain ? esc(it.name ?? it.title) : tint(it.name ?? it.title)}</span>` +
-      (it.sub ? `<span class="sub">${esc(it.sub)}</span>` : "") + `</span>` +
-      (it.time ? `<span class="time">${esc(it.time)}</span>` : "") +
-      (it.url || pop ? `<span class="go">${it.url ? "↗" : "›"}</span>` : "");
-    const cls = "item" + (opt.cls ? " " + opt.cls : "");
-    if (it.url) return `<a class="${cls}" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}</a>`;
-    if (pop) return `<button class="${cls}" data-i="${i}">${inner}</button>`;
-    return `<div class="${cls}">${inner}</div>`;
+  // 날짜 글자색: 공휴일·일요일 빨강, (weekend 옵션이면) 토요일 파랑
+  function dateClass(item, weekend) {
+    const day = parseDate(item.date).getDay();
+    if (item.holiday || (weekend && day === 0)) return " red";
+    if (weekend && day === 6) return " blue";
+    return "";
   }
 
+  function card(item, index, { plain = false, weekend = false } = {}) {
+    const city = item.city && TRIP.cities[item.city];
+    const hasPopup = item.info || item.image;
+    const title = plain ? esc(titleOf(item)) : colorPlaces(titleOf(item));
+
+    const date = when(item.date, `<span class="date${dateClass(item, weekend)}">${monthDay(item.date)}</span>`);
+    const logo = when(item.logo, `<span class="logo">${esc(item.logo)}</span>`);
+    const cityLabel = when(city, `<span class="city ${city?.cls}">${city?.label}</span>`);
+    const at = when(item.at, `<span class="at">${esc(item.at)}</span>`);
+    const sub = when(item.sub, `<span class="sub">${esc(item.sub)}</span>`);
+    const time = when(item.time, `<span class="time">${esc(item.time)}</span>`);
+    const arrow = when(item.url || hasPopup, `<span class="go">${item.url ? "↗" : "›"}</span>`);
+
+    const name = `<span class="name${item.tentative ? " tent" : ""}">${cityLabel}${at}${title}</span>`;
+    const inner = `${date}${logo}<span class="main">${name}${sub}</span>${time}${arrow}`;
+
+    if (item.url) return `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener">${inner}</a>`;
+    if (hasPopup) return `<button class="item" data-i="${index}">${inner}</button>`;
+    return `<div class="item">${inner}</div>`;
+  }
+
+  // ── 목록 탭
   const renderList = tab => tab.items.length
-    ? tab.items.map(card).join("")
+    ? tab.items.map((item, i) => card(item, i)).join("")
     : `<p class="empty">아직 정리된 내용이 없어요</p>`;
 
-  // ── 일정: 달력 + 카드
+  // ── 일정 탭: 달력 + 카드
+  function calendarDay(day, ev, index, periodClass) {
+    const isRed = day.getDay() === 0 || ev?.holiday;
+    const classes = [
+      isRed ? "sun" : day.getDay() === 6 && "sat",
+      ev?.title && "has",
+      periodClass
+    ].filter(Boolean).join(" ");
+    const label = day.getDate() === 1 ? `${day.getMonth() + 1}/1` : day.getDate();
+    return ev && (ev.info || ev.image)
+      ? `<button class="${classes}" data-i="${index}">${label}</button>`
+      : `<span class="${classes}">${label}</span>`;
+  }
+
   function renderSchedule(tab) {
-    const ev = Object.fromEntries(tab.events.map((e, i) => [e.date, i]));
-    const period = k => (tab.periods || []).find(p => k >= p.from && k <= p.to)?.cls;
-    let cal = `<div class="cal">` + "일월화수목금토".split("").map(w => `<b>${w}</b>`).join("");
-    for (let d = ymd(tab.from), end = ymd(tab.to); d <= end; d.setDate(d.getDate() + 1)) {
-      const k = key(d), i = ev[k], e = tab.events[i];
-      const red = d.getDay() === 0 || e?.holiday;
-      const cls = [red ? "sun" : d.getDay() === 6 && "sat", e?.title && "has", period(k)].filter(Boolean).join(" ");
-      const label = d.getDate() === 1 ? `${d.getMonth() + 1}/1` : d.getDate();
-      cal += e && (e.info || e.image)
-        ? `<button class="${cls}" data-i="${i}">${label}</button>`
-        : `<span class="${cls}">${label}</span>`;
+    const indexByDate = Object.fromEntries(tab.events.map((ev, i) => [ev.date, i]));
+    const periodOf = dateKey => (tab.periods || []).find(p => dateKey >= p.from && dateKey <= p.to)?.cls;
+
+    const weekdays = "일월화수목금토".split("").map(w => `<b>${w}</b>`).join("");
+    let days = "";
+    for (let day = parseDate(tab.from), end = parseDate(tab.to); day <= end; day.setDate(day.getDate() + 1)) {
+      const dateKey = toDateKey(day);
+      const index = indexByDate[dateKey];
+      days += calendarDay(day, tab.events[index], index, periodOf(dateKey));
     }
-    return cal + `</div>` + tab.events.map((e, i) => card(e, i, { plain: true, cls: period(e.date) })).join("");
+    const cards = tab.events.map((ev, i) => card(ev, i, { plain: true, weekend: true })).join("");
+    return `<div class="cal">${weekdays}${days}</div>${cards}`;
   }
 
-  // ── 가이드(맛집/투어/마트/시체스): 도시 전환 + 섹션별 목록
-  const curCity = {};
-  const link = (v, name, c) =>
-    v && v.startsWith("0x") ? "https://www.google.com/maps?ftid=" + v :          // 내 구글맵 저장 장소
-    v && v.startsWith("http") ? v :
-    v || c ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${v || name}${c ? " " + TRIP.cities[c].en : ""}`) :
-    "";
-  const row = c => ([n, note, v]) => {
-    const href = link(v, n, c);
-    const body = `<span class="main"><span class="name">${esc(n)}</span>${note ? `<span class="sub">${esc(note)}</span>` : ""}</span>`;
+  // ── 가이드 탭(맛집/투어/마트/시체스): 도시 전환 + 섹션별 목록
+  const selectedCity = {};   // 탭별로 고른 도시
+  const today = toDateKey(new Date());
+  const todayCity = (TRIP.cityByDate || []).find(p => today >= p.from && today <= p.to)?.city;
+  const MUST_LABEL = "⭐ 필수";
+
+  // 링크 값: "0x..:0x.." = 내 구글맵 저장 장소 / "http..." = 그대로 / 그 밖의 글자 = 구글맵 검색
+  function placeLink(linkValue, name, cityKey) {
+    if (linkValue?.startsWith("0x")) return "https://www.google.com/maps?ftid=" + linkValue;
+    if (linkValue?.startsWith("http")) return linkValue;
+    if (!linkValue && !cityKey) return "";
+    const query = (linkValue || name) + (cityKey ? " " + (TRIP.cities[cityKey]?.en || "") : "");
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+  }
+
+  function guideRow(cityKey, [name, note, linkValue, must]) {
+    const href = placeLink(linkValue, name, cityKey);
+    const text = `<span class="main"><span class="name">${esc(name)}</span>${when(note, `<span class="sub">${esc(note)}</span>`)}</span>`;
+    const badge = when(must, `<span class="must">${MUST_LABEL}</span>`);
     return href
-      ? `<a class="row" href="${esc(href)}" target="_blank" rel="noopener">${body}<span class="go">↗</span></a>`
-      : `<div class="row">${body}</div>`;
-  };
+      ? `<a class="row" href="${esc(href)}" target="_blank" rel="noopener">${text}${badge}<span class="go">↗</span></a>`
+      : `<div class="row">${text}${badge}</div>`;
+  }
+
+  function citySwitch(cityKeys, current) {
+    const buttons = cityKeys.map(k => {
+      const city = TRIP.cities[k] || { cls: "", label: k };   // 도시 키 오타여도 페이지가 깨지지 않게
+      return `<button data-city="${k}" class="${city.cls}${k === current ? " on" : ""}">${city.label}</button>`;
+    }).join("");
+    return `<div class="seg">${buttons}</div>`;
+  }
+
   function renderGuide(tab) {
-    let seg = "", c, sections = tab.sections;
+    let header = "", cityKey, sections = tab.sections;
     if (tab.cities) {
-      const keys = Object.keys(tab.cities);
-      c = curCity[tab.id] = curCity[tab.id] || keys[0];
-      sections = tab.cities[c];
-      if (keys.length > 1) seg = `<div class="seg">${keys.map(k => `<button data-city="${k}" class="${TRIP.cities[k].cls}${k === c ? " on" : ""}">${TRIP.cities[k].label}</button>`).join("")}</div>`;
+      const cityKeys = Object.keys(tab.cities);
+      const fallback = cityKeys.includes(todayCity) ? todayCity : cityKeys[0];
+      cityKey = selectedCity[tab.id] = selectedCity[tab.id] || fallback;
+      sections = tab.cities[cityKey];
+      if (cityKeys.length > 1) header = citySwitch(cityKeys, cityKey);
     }
-    return seg + sections.map(([title, rows]) =>
-      `<h3 class="sec">${esc(title)}</h3><div class="group">${rows.map(row(c)).join("")}</div>`).join("");
+    const body = sections.map(([heading, places]) =>
+      `<h3 class="sec">${esc(heading)}</h3><div class="group">${places.map(p => guideRow(cityKey, p)).join("")}</div>`
+    ).join("");
+    return header + body;
   }
 
-  // ── 환율: 탭을 처음 열 때와 새로고침 누를 때만 불러옴 (유럽중앙은행 기준, 실패 시 예비 API)
-  const fx = { rate: 0, date: "", at: null, loading: false, err: false };
-  async function loadFx() {
-    fx.loading = true; fx.err = false; render();
+  // ── 환율 탭: 처음 열 때와 새로고침 누를 때만 불러옴 (유럽중앙은행 기준, 실패 시 예비 API)
+  const fx = { rate: 0, date: "", fetchedAt: null, loading: false, failed: false, saved: false };
+  const FX_KEY = "trip-fx";
+
+  // 마지막으로 받은 환율을 휴대폰에 저장 → 오프라인이면 "저장된 환율"로 표시
+  try {
+    const saved = JSON.parse(localStorage.getItem(FX_KEY));
+    if (saved?.rate) Object.assign(fx, { rate: saved.rate, date: saved.date, fetchedAt: new Date(saved.at), saved: true });
+  } catch { /* 저장 공간을 못 쓰는 환경 */ }
+
+  async function getJson(url) {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout?.(5000) });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+
+  async function fetchRate() {
     try {
-      const j = await (await fetch("https://api.frankfurter.dev/v1/latest?from=EUR&to=KRW", { cache: "no-store" })).json();
-      fx.rate = j.rates.KRW; fx.date = j.date;
+      const data = await getJson("https://api.frankfurter.dev/v1/latest?from=EUR&to=KRW");
+      return { rate: data.rates.KRW, date: data.date };
     } catch {
-      try {
-        const j = await (await fetch("https://open.er-api.com/v6/latest/EUR", { cache: "no-store" })).json();
-        fx.rate = j.rates.KRW; fx.date = new Date(j.time_last_update_unix * 1000).toISOString().slice(0, 10);
-      } catch { fx.err = true; }
+      const data = await getJson("https://open.er-api.com/v6/latest/EUR");
+      return { rate: data.rates.KRW, date: new Date(data.time_last_update_unix * 1000).toISOString().slice(0, 10) };
     }
-    fx.at = new Date(); fx.loading = false; render();
-  }
-  const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
-  function renderFx(tab) {
-    if (!fx.rate && !fx.loading && !fx.err) queueMicrotask(loadFx);
-    const head = fx.rate
-      ? `<div class="fx-rate">1 € = ${fx.rate.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원</div>` +
-        `<div class="fx-meta">기준일 ${fx.date} · ${fx.at ? fx.at.toTimeString().slice(0, 5) + " 조회" : ""}</div>`
-      : `<div class="fx-meta">${fx.err ? "환율을 불러오지 못했어요" : "불러오는 중…"}</div>`;
-    return `<div class="fx-card">${head}<button class="btn fx-btn" data-fx ${fx.loading ? "disabled" : ""}>${fx.loading ? "불러오는 중…" : "새로고침"}</button></div>` +
-      (fx.rate ? `<div class="group">${tab.amounts.map(n =>
-        `<div class="row fx-row"><span class="eur">${n} €</span><span class="krw">${won(n * fx.rate)}</span></div>`).join("")}</div>` : "");
   }
 
+  async function loadFx() {
+    fx.loading = true; fx.failed = false; render();
+    try {
+      Object.assign(fx, await fetchRate(), { fetchedAt: new Date(), saved: false });
+      try { localStorage.setItem(FX_KEY, JSON.stringify({ rate: fx.rate, date: fx.date, at: fx.fetchedAt.getTime() })); } catch {}
+    } catch {
+      fx.failed = true;           // 저장된 환율이 있으면 그대로 보여줌
+      fx.saved = !!fx.rate;
+    }
+    fx.loading = false; render();
+  }
+
+  const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+
+  function fxHeader() {
+    if (!fx.rate) return `<div class="fx-meta">${fx.failed ? "환율을 불러오지 못했어요" : "불러오는 중…"}</div>`;
+    const rate = fx.rate.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const at = fx.fetchedAt;
+    const fetched = when(at, ` · ${at && `${at.getMonth() + 1}/${at.getDate()} ${at.toTimeString().slice(0, 5)}`} 조회`);
+    const savedNote = when(fx.saved, `<div class="fx-meta">저장된 환율이에요 (인터넷 연결 시 새로고침)</div>`);
+    return `<div class="fx-rate">1 € = ${rate}원</div><div class="fx-meta">기준일 ${fx.date}${fetched}</div>${savedNote}`;
+  }
+
+  function renderFx(tab) {
+    if (!fx.fetchedOnce && !fx.loading) { fx.fetchedOnce = true; queueMicrotask(loadFx); }
+    const button = `<button class="btn fx-btn" data-fx ${when(fx.loading, "disabled")}>${fx.loading ? "불러오는 중…" : "새로고침"}</button>`;
+    const rows = tab.amounts.map(n =>
+      `<div class="row fx-row"><span class="eur">${n} €</span><span class="krw">${won(n * fx.rate)}</span></div>`).join("");
+    return `<div class="fx-card">${fxHeader()}${button}</div>${when(fx.rate, `<div class="group">${rows}</div>`)}`;
+  }
+
+  // ── 화면 그리기
   const renderers = { schedule: renderSchedule, list: renderList, guide: renderGuide, fx: renderFx };
-  const rows = tab => tab.events || tab.items;
 
   function render() {
-    const tab = byId[location.hash.slice(1)] || TRIP.tabs[0];
+    const tabId = location.hash.slice(1);
+    if ($popup.open && tabId !== $list.dataset.tab) $popup.close();
+    const tab = tabById[tabId] || TRIP.tabs[0];
     $title.textContent = tab.label;
     $list.innerHTML = renderers[tab.type || "list"](tab);
     $list.dataset.tab = tab.id;
     for (const a of $nav.children) a.classList.toggle("on", a.dataset.id === tab.id);
   }
 
-  // ── 팝업 (이벤트 위임 한 곳)
-  function open(it) {
-    $pop.innerHTML =
-      (it.date ? `<div class="pop-date">${md(it.date)}</div>` : "") + `<h2>${$list.dataset.tab === "schedule" ? esc(it.name ?? it.title) : tint(it.name ?? it.title)}</h2>` +
-      (it.info ? `<dl>${it.info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "") +
-      (it.image ? `<img src="${esc(it.image)}" alt="">` : "") +
-      (it.wallet && isIOS ? `<a class="btn dark" href="${WALLET}">Apple 지갑 열기</a>` : "") +
-      `<button class="btn close">닫기</button>`;
-    $pop.showModal();
+  // ── 팝업
+  function openPopup(item) {
+    const title = $list.dataset.tab === "schedule" ? esc(titleOf(item)) : colorPlaces(titleOf(item));
+    const date = when(item.date, `<div class="pop-date">${monthDay(item.date)}</div>`);
+    const info = when(item.info, `<dl>${(item.info || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
+    const image = when(item.image, `<img src="${esc(item.image)}" alt="">`);
+    const wallet = when(item.wallet && isIOS, `<a class="btn dark" href="${WALLET_URL}">Apple 지갑 열기</a>`);
+    $popup.innerHTML = `<div class="pop-body">${date}<h2>${title}</h2>${info}${image}${wallet}<button class="btn close">닫기</button></div>`;
+    $popup.showModal();
   }
+
+  // ── 클릭은 한 곳에서 처리 (이벤트 위임)
   $list.addEventListener("click", e => {
     if (e.target.closest("[data-fx]")) { loadFx(); return; }
-    const s = e.target.closest("[data-city]");
-    if (s) { curCity[$list.dataset.tab] = s.dataset.city; render(); return; }
-    const b = e.target.closest("[data-i]");
-    if (!b) return;
-    const it = rows(byId[$list.dataset.tab])[b.dataset.i];
+
+    const cityButton = e.target.closest("[data-city]");
+    if (cityButton) { selectedCity[$list.dataset.tab] = cityButton.dataset.city; render(); return; }
+
+    const target = e.target.closest("[data-i]");
+    if (!target) return;
+    const item = itemsOf(tabById[$list.dataset.tab])[target.dataset.i];
     // 항공 탭의 대한항공 항목: iPhone이면 바로 지갑으로
-    if (it.wallet && isIOS && !window.PREVIEW && $list.dataset.tab === "flight") { location.href = WALLET; return; }
-    open(it);
+    if (item.wallet && isIOS && !window.PREVIEW && $list.dataset.tab === "flight") { location.href = WALLET_URL; return; }
+    openPopup(item);
   });
-  $pop.addEventListener("click", e => {
-    if (e.target === $pop || e.target.classList.contains("close")) $pop.close();
+
+  $popup.addEventListener("click", e => {
+    if (e.target === $popup || e.target.classList.contains("close")) $popup.close();
   });
 
   addEventListener("hashchange", render);
   render();
+
+  // ── 오프라인 지원: 서비스워커 등록 (https 사이트에서만)
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();

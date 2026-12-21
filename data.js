@@ -5,7 +5,7 @@
 //   wallet: true → iPhone에서 Apple 지갑 열기      logo: 항공사 표시 (글자 1~2자)
 //   at: 제목 앞에 붙는 시간
 //   holiday: true → 빨간 날      tentative: true → 미정(연한 회색)      city: "bcn" | "opo"
-// guide 탭: cities(도시별) 또는 sections → [섹션 이름, [[이름, 메모?, 링크?], ...]]
+// guide 탭: cities(도시별) 또는 sections → [섹션 이름, [[이름, 메모?, 링크?, 필수?], ...]]  (필수: true → 오른쪽 ⭐ 필수)
 //   링크: "0x..:0x.." = 내 구글맵 저장 장소 / "http..." = 그 주소 / 그 밖의 글자 = 구글맵 검색
 //   도시 탭에서 링크가 없으면 이름으로 검색, sections 탭에서는 링크 없음
 const TRIP = {
@@ -15,33 +15,43 @@ const TRIP = {
     bcn: { label: "바르셀로나", en: "Barcelona", cls: "bcn" },
     opo: { label: "포르투", en: "Porto", cls: "opo" }
   },
+  // 오늘 날짜가 이 기간이면 맛집/투어 첫 화면을 그 도시로 (그 외엔 맨 앞 도시)
+  cityByDate: [{ from: "2026-12-29", to: "2026-12-31", city: "opo" }],
+  // 항공편: 한 곳에만 적고 [일정]·[항공] 둘 다 여기서 가져다 씀
+  flights: [
+    {
+      id: "ke-out", date: "2026-12-24", logo: "KE", name: "인천 → 바르셀로나", sub: "대한항공", wallet: true,
+      info: [["출발", "12:00 인천 터미널 2"], ["도착", "18:55 바르셀로나 터미널 1"], ["소요시간", "14h 55m"]]
+    },
+    { id: "bcn-opo", date: "2026-12-29", logo: "✈", name: "바르셀로나 → 포르투", image: "img/sample.svg" },
+    { id: "opo-bcn", date: "2026-12-31", logo: "✈", name: "포르투 → 바르셀로나", image: "img/sample.svg" },
+    {
+      id: "ke-in", date: "2027-01-01", logo: "KE", name: "바르셀로나 → 인천", sub: "대한항공", wallet: true,
+      info: [["출발", "20:40 바르셀로나 터미널 1"], ["도착", "17:00 (+1) 인천 터미널 2"], ["소요시간", "12h 20m"]]
+    }
+  ],
   tabs: [
     {
       id: "schedule", label: "일정", type: "schedule",
       from: "2026-12-20", to: "2027-01-02",              // 달력 표시 범위 (일요일 ~ 토요일)
-      // 기간별 배경색 (카드 + 달력): bcn 주황 · opo 초록 · icn 하늘
+      // 기간별 달력 배경색: bcn 주황 · opo 초록 · icn 하늘
       periods: [
         { from: "2026-12-24", to: "2026-12-28", cls: "bg-bcn" },
         { from: "2026-12-29", to: "2026-12-31", cls: "bg-opo" },
         { from: "2027-01-01", to: "2027-01-01", cls: "bg-bcn" },
         { from: "2027-01-02", to: "2027-01-02", cls: "bg-icn" }
       ],
+      // flight: 항공편 id → 제목·날짜·팝업 내용은 flights에서 가져옴
       events: [
-        {
-          date: "2026-12-24", title: "인천 → 바르셀로나", time: "18:55 도착", wallet: true,
-          info: [["출발", "12:00 인천 터미널 2"], ["도착", "18:55 바르셀로나 터미널 1"], ["소요시간", "14h 55m"]]
-        },
-        { date: "2026-12-25", title: "가우디 투어? 야간투어?", tentative: true, holiday: true },
-        { date: "2026-12-26", title: "" },
+        { flight: "ke-out", time: "18:55 도착" },
+        { date: "2026-12-25", title: "오전 가우디 투어? 밤 야간 투어?", tentative: true, holiday: true },
+        { date: "2026-12-26", title: "저녁 몬주익 언덕 노을 + 분수?", tentative: true },
         { date: "2026-12-27", at: "15:15", title: "사그라다 파밀리아" },
-        { date: "2026-12-28", title: "" },
-        { date: "2026-12-29", title: "바르셀로나 → 포르투", time: "00:00 도착" },
+        { date: "2026-12-28", title: "시체스?", tentative: true },
+        { flight: "bcn-opo", time: "00:00 도착" },
         { date: "2026-12-30", title: "" },
-        { date: "2026-12-31", title: "포르투 → 바르셀로나", time: "00:00 도착" },
-        {
-          date: "2027-01-01", title: "바르셀로나 → 인천", holiday: true, wallet: true,
-          info: [["출발", "20:40 바르셀로나 터미널 1"], ["도착", "17:00 (+1) 인천 터미널 2"], ["소요시간", "12h 20m"]]
-        },
+        { flight: "opo-bcn", time: "00:00 도착" },
+        { flight: "ke-in", holiday: true },
         { date: "2027-01-02", title: "인천 도착", time: "17:00 도착" }
       ]
     },
@@ -53,21 +63,7 @@ const TRIP = {
         { date: "2026-12-31", city: "bcn", name: "Hotel Midmost Barcelona", url: "https://maps.app.goo.gl/i3iq1FP7wcW6FXqw7" }
       ]
     },
-    {
-      id: "flight", label: "항공",
-      items: [
-        {
-          date: "2026-12-24", logo: "KE", name: "인천 → 바르셀로나", sub: "대한항공", wallet: true,
-          info: [["출발", "12:00 인천 터미널 2"], ["도착", "18:55 바르셀로나 터미널 1"], ["소요시간", "14h 55m"]]
-        },
-        { date: "2026-12-29", logo: "✈", name: "바르셀로나 → 포르투", image: "img/sample.svg" },
-        { date: "2026-12-31", logo: "✈", name: "포르투 → 바르셀로나", image: "img/sample.svg" },
-        {
-          date: "2027-01-01", logo: "KE", name: "바르셀로나 → 인천", sub: "대한항공", wallet: true,
-          info: [["출발", "20:40 바르셀로나 터미널 1"], ["도착", "17:00 (+1) 인천 터미널 2"], ["소요시간", "12h 20m"]]
-        }
-      ]
-    },
+    { id: "flight", label: "항공", items: "flights" },   // 아래 flights 목록을 그대로 보여줌
     {
       id: "tour", label: "투어", type: "guide",
       cities: {
@@ -105,7 +101,7 @@ const TRIP = {
             ["빌라 베이커리", "바게트 · 하몽", "0x12a4a34363ee4d1b:0x98d34f9465a24ae0"]
           ]],
           ["🍽️ 저녁 식사", [
-            ["비니투스", "꿀대구 1 · 로스티드 비프(감자)", "0x12a4a2ed3c08eabf:0x2a82d6b7e7071064"],
+            ["비니투스", "꿀대구 1 · 로스티드 비프(감자)", "0x12a4a2ed3c08eabf:0x2a82d6b7e7071064", true],
             ["시우다드 콘달", "꿀대구 2", "0x12a4a2f2fb952999:0x9e8658bf28dbb5d6"],
             ["라 플라우타", "꿀대구 3", "0x12a4a28c6c83476d:0x28a617e2f4a7fd85"],
             ["안소이타 보데가", "콘달 대체 · 안심 푸아그라", "0x12a4a3f798996ca9:0xee33e8710ad59143"],
@@ -135,11 +131,11 @@ const TRIP = {
             ["그란하 M. 비아데르", "현지인 맛집", "0x12a4a2f65e77a881:0xdc05c4cad93f85d8"]
           ]],
           ["🥐 베이커리", [
-            ["호프만 베이커리", "마스카포네 · 달 모양", "0x12a4a2fe71a34223:0xcf83a8c131c62152"],
+            ["호프만 베이커리", "마스카포네 · 달 모양", "0x12a4a2fe71a34223:0xcf83a8c131c62152", true],
             ["빌라 베이커리", "바게트 · 하몽", "0x12a4a34363ee4d1b:0x98d34f9465a24ae0"],
             ["Alfar", "크루아상 · 포블레노우점", "0x12a4a32084205bf7:0xd7d66464fac33203"],
             ["Alfar", "크루아상 · 베르다게르점", "0x12a4a3007a739a85:0x7b75dae981f27ce1"],
-            ["Jon Cake", "치즈케이크 전문", "0x12a4a3e8abf54011:0xb008861f4248552"]
+            ["Jon Cake", "치즈케이크 전문", "0x12a4a3e8abf54011:0xb008861f4248552", true]
           ]],
           ["🏖️ 바르셀로네타 해변", [
             ["보데비", "보카디요 맛집 · 옆집도 맛있음 · 12시 오픈 맞추기", "0x12a4a2ff6f8ca2a5:0x8ece07e24af682a2"]
