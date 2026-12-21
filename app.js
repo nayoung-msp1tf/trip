@@ -32,7 +32,8 @@
     let cal = `<div class="cal">` + "일월화수목금토".split("").map(w => `<b>${w}</b>`).join("");
     for (let d = ymd(tab.from), end = ymd(tab.to); d <= end; d.setDate(d.getDate() + 1)) {
       const k = key(d), i = ev[k];
-      const cls = [d.getDay() === 0 && "sun", d.getDay() === 6 && "sat", i !== undefined && "has"].filter(Boolean).join(" ");
+      const red = d.getDay() === 0 || (i !== undefined && tab.events[i].holiday);
+      const cls = [red && "sun", !red && d.getDay() === 6 && "sat", i !== undefined && "has"].filter(Boolean).join(" ");
       const label = d.getDate() === 1 ? `${d.getMonth() + 1}/1` : d.getDate();
       cal += i !== undefined
         ? `<button class="${cls}" data-ev="${i}">${label}</button>`
@@ -40,7 +41,7 @@
     }
     cal += `</div>`;
     const rows = tab.events.map((e, i) =>
-      `<button class="item ev" data-ev="${i}"><span class="date">${md(e.date)}</span>` +
+      `<button class="item ev" data-ev="${i}"><span class="date${e.holiday ? " red" : ""}">${md(e.date)}</span>` +
       `<span class="name">${esc(e.title)}</span>${e.info ? `<span class="go">›</span>` : ""}</button>`).join("");
     return cal + rows;
   }

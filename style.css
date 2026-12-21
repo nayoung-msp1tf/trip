@@ -53,6 +53,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* 일정 목록 */
 .ev { flex-direction: row; align-items: center; gap: 14px; width: 100%; }
 .ev .date { font-size: 14px; color: #888; min-width: 40px; font-variant-numeric: tabular-nums; }
+.ev .date.red { color: #e5484d; }
 .ev:active { background: #f3f3f3; }
 
 /* 팝업 */
