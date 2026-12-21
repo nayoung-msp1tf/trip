@@ -4,6 +4,7 @@
 //   url: 누르면 이동할 링크      info: [[라벨, 값], ...] 팝업 내용      image: 팝업 이미지
 //   wallet: true → iPhone에서 Apple 지갑 열기      logo: 항공사 표시 (글자 1~2자)
 //   at: 제목 앞에 붙는 시간
+//   탭/그룹의 notice: ["문장", ...] → 목록 아래 빨간 글씨 안내
 //   holiday: true → 빨간 날      tentative: true → 미정(연한 회색)      city: "bcn" | "opo"
 // guide 탭: cities(도시별) 또는 sections → [섹션 이름, [[이름, 메모?, 링크?, 필수?], ...]]  (필수: true → 오른쪽 ⭐ 필수)
 //   링크: "0x..:0x.." = 내 구글맵 저장 장소 / "http..." = 그 주소 / 그 밖의 글자 = 구글맵 검색
@@ -20,13 +21,13 @@ const TRIP = {
   // 항공편: 한 곳에만 적고 [일정]·[항공] 둘 다 여기서 가져다 씀
   flights: [
     {
-      id: "ke-out", date: "2026-12-24", logo: "KE", name: "인천 → 바르셀로나", sub: "대한항공", wallet: true,
+      id: "ke-out", date: "2026-12-24", logo: "KE", name: "인천 → 바르셀로나", wallet: true,
       info: [["출발", "12:00 인천 터미널 2"], ["도착", "18:55 바르셀로나 터미널 1"], ["소요시간", "14h 55m"]]
     },
     { id: "bcn-opo", date: "2026-12-29", logo: "✈", name: "바르셀로나 → 포르투", image: "img/sample.svg" },
     { id: "opo-bcn", date: "2026-12-31", logo: "✈", name: "포르투 → 바르셀로나", image: "img/sample.svg" },
     {
-      id: "ke-in", date: "2027-01-01", logo: "KE", name: "바르셀로나 → 인천", sub: "대한항공", wallet: true,
+      id: "ke-in", date: "2027-01-01", logo: "KE", name: "바르셀로나 → 인천", wallet: true,
       info: [["출발", "20:40 바르셀로나 터미널 1"], ["도착", "17:00 (+1) 인천 터미널 2"], ["소요시간", "12h 20m"]]
     }
   ],
@@ -56,16 +57,24 @@ const TRIP = {
       ]
     },
     {
-      id: "hotel", label: "호텔",
-      items: [
-        { date: "2026-12-24", city: "bcn", name: "H10 Metropolitan", url: "https://maps.app.goo.gl/9oy4hwxUbzLubhc37" },
-        { date: "2026-12-29", city: "opo", name: "Porto River Soul Hotel", url: "https://maps.app.goo.gl/7UUo4PkNNANLKCza8" },
-        { date: "2026-12-31", city: "bcn", name: "Hotel Midmost Barcelona", url: "https://maps.app.goo.gl/i3iq1FP7wcW6FXqw7" }
+      // 항공 + 호텔 한 탭: groups 순서대로 소제목과 함께 표시 (items: "flights" → 위 flights 목록)
+      id: "flight", label: "항공·호텔",
+      headNotice: ["바르셀로나 공항 파업 중", "최소 4시간 전 도착하기"],   // 제목 오른쪽 빨간 안내
+      groups: [
+        { title: "✈️ 항공", items: "flights" },
+        {
+          title: "🏨 호텔",
+          items: [
+            { date: "2026-12-24", city: "bcn", name: "H10 Metropolitan", url: "https://maps.app.goo.gl/9oy4hwxUbzLubhc37" },
+            { date: "2026-12-29", city: "opo", name: "Porto River Soul Hotel", url: "https://maps.app.goo.gl/7UUo4PkNNANLKCza8" },
+            { date: "2026-12-31", city: "bcn", name: "Hotel Midmost", url: "https://maps.app.goo.gl/i3iq1FP7wcW6FXqw7" }
+          ]
+        }
       ]
     },
-    { id: "flight", label: "항공", items: "flights" },   // 아래 flights 목록을 그대로 보여줌
     {
       id: "tour", label: "투어", type: "guide",
+      intro: { bcn: ["✅ 사그라다 파밀리아 22시 점등", "✅ 몬주익 언덕 + 분수 해질녘"] },   // 도시별 맨 위 안내 문장
       cities: {
         bcn: [
           ["📍 관광", [

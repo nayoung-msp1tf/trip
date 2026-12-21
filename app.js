@@ -2,6 +2,7 @@
   // ── DOM
   const $list = document.getElementById("list");   // 탭 내용이 그려지는 영역
   const $title = document.getElementById("title");
+  const $headNote = document.getElementById("headnote");   // 제목 오른쪽 안내
   const $nav = document.getElementById("tabs");
   const $popup = document.getElementById("popup");
 
@@ -26,6 +27,8 @@
   const flightById = Object.fromEntries((TRIP.flights || []).map(f => [f.id, f]));
   for (const tab of TRIP.tabs) {
     if (tab.items === "flights") tab.items = TRIP.flights;
+    for (const g of tab.groups || []) if (g.items === "flights") g.items = TRIP.flights;
+    if (tab.groups) tab.items = tab.groups.flatMap(g => g.items);   // 클릭 번호는 그룹을 이어 붙인 순서
     if (tab.events) tab.events = tab.events.map(ev => {
       const f = flightById[ev.flight];
       return f ? { date: f.date, title: f.name, info: f.info, image: f.image, wallet: f.wallet, ...ev } : ev;
@@ -68,9 +71,19 @@
   }
 
   // ── 목록 탭
-  const renderList = tab => tab.items.length
+  const notice = tab => when(tab.notice?.length,
+    `<div class="notice">${(tab.notice || []).map(line => `<p>${esc(line)}</p>`).join("")}</div>`);
+  function renderGroups(tab) {
+    let start = 0;
+    return tab.groups.map(g => {
+      const cards = g.items.map((item, i) => card(item, start + i)).join("");
+      start += g.items.length;
+      return `<h3 class="sec">${esc(g.title)}</h3>${cards}${notice(g)}`;
+    }).join("");
+  }
+  const renderList = tab => tab.groups ? renderGroups(tab) : (tab.items.length
     ? tab.items.map((item, i) => card(item, i)).join("")
-    : `<p class="empty">아직 정리된 내용이 없어요</p>`;
+    : `<p class="empty">아직 정리된 내용이 없어요</p>`) + notice(tab);
 
   // ── 일정 탭: 달력 + 카드
   function calendarDay(day, ev, index, periodClass) {
@@ -142,10 +155,11 @@
       sections = tab.cities[cityKey];
       if (cityKeys.length > 1) header = citySwitch(cityKeys, cityKey);
     }
+    const intro = when(tab.intro?.[cityKey], `<div class="intro">${(tab.intro?.[cityKey] || []).map(line => `<p>${esc(line)}</p>`).join("")}</div>`);
     const body = sections.map(([heading, places]) =>
       `<h3 class="sec">${esc(heading)}</h3><div class="group">${places.map(p => guideRow(cityKey, p)).join("")}</div>`
     ).join("");
-    return header + body;
+    return header + intro + body;
   }
 
   // ── 환율 탭: 처음 열 때와 새로고침 누를 때만 불러옴 (유럽중앙은행 기준, 실패 시 예비 API)
@@ -213,6 +227,7 @@
     if ($popup.open && tabId !== $list.dataset.tab) $popup.close();
     const tab = tabById[tabId] || TRIP.tabs[0];
     $title.textContent = tab.label;
+    $headNote.innerHTML = (tab.headNotice || []).map(line => `<p>${esc(line)}</p>`).join("");
     $list.innerHTML = renderers[tab.type || "list"](tab);
     $list.dataset.tab = tab.id;
     for (const a of $nav.children) a.classList.toggle("on", a.dataset.id === tab.id);
