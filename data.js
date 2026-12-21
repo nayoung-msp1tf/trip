@@ -19,7 +19,13 @@ const TRIP = {
     {
       id: "schedule", label: "일정", type: "schedule",
       from: "2026-12-20", to: "2027-01-02",              // 달력 표시 범위 (일요일 ~ 토요일)
-      periods: [{ from: "2026-12-29", to: "2026-12-31", cls: "green" }],  // 포르투 기간
+      // 기간별 배경색 (카드 + 달력): bcn 주황 · opo 초록 · icn 하늘
+      periods: [
+        { from: "2026-12-24", to: "2026-12-28", cls: "bg-bcn" },
+        { from: "2026-12-29", to: "2026-12-31", cls: "bg-opo" },
+        { from: "2027-01-01", to: "2027-01-01", cls: "bg-bcn" },
+        { from: "2027-01-02", to: "2027-01-02", cls: "bg-icn" }
+      ],
       events: [
         {
           date: "2026-12-24", title: "인천 → 바르셀로나", time: "18:55 도착", wallet: true,

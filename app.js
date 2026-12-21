@@ -20,20 +20,21 @@
   document.title = TRIP.title;
 
   // ── 공통 카드: 날짜 · 로고 · 제목/설명 · 시간 · 화살표
-  function card(it, i) {
+  function card(it, i, opt = {}) {
     const pop = it.info || it.image;
     const inner =
       (it.date ? `<span class="date${it.holiday ? " red" : ""}">${md(it.date)}</span>` : "") +
       (it.logo ? `<span class="logo">${esc(it.logo)}</span>` : "") +
       `<span class="main"><span class="name${it.tentative ? " tent" : ""}">` +
       (it.city ? `<span class="city ${TRIP.cities[it.city].cls}">${TRIP.cities[it.city].label}</span>` : "") +
-      (it.at ? `<span class="at">${esc(it.at)}</span>` : "") + `${tint(it.name ?? it.title)}</span>` +
+      (it.at ? `<span class="at">${esc(it.at)}</span>` : "") + `${opt.plain ? esc(it.name ?? it.title) : tint(it.name ?? it.title)}</span>` +
       (it.sub ? `<span class="sub">${esc(it.sub)}</span>` : "") + `</span>` +
       (it.time ? `<span class="time">${esc(it.time)}</span>` : "") +
       (it.url || pop ? `<span class="go">${it.url ? "↗" : "›"}</span>` : "");
-    if (it.url) return `<a class="item" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}</a>`;
-    if (pop) return `<button class="item" data-i="${i}">${inner}</button>`;
-    return `<div class="item">${inner}</div>`;
+    const cls = "item" + (opt.cls ? " " + opt.cls : "");
+    if (it.url) return `<a class="${cls}" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}</a>`;
+    if (pop) return `<button class="${cls}" data-i="${i}">${inner}</button>`;
+    return `<div class="${cls}">${inner}</div>`;
   }
 
   const renderList = tab => tab.items.length
@@ -54,7 +55,7 @@
         ? `<button class="${cls}" data-i="${i}">${label}</button>`
         : `<span class="${cls}">${label}</span>`;
     }
-    return cal + `</div>` + tab.events.map(card).join("");
+    return cal + `</div>` + tab.events.map((e, i) => card(e, i, { plain: true, cls: period(e.date) })).join("");
   }
 
   // ── 가이드(맛집/투어/마트/시체스): 도시 전환 + 섹션별 목록
@@ -124,7 +125,7 @@
   // ── 팝업 (이벤트 위임 한 곳)
   function open(it) {
     $pop.innerHTML =
-      (it.date ? `<div class="pop-date">${md(it.date)}</div>` : "") + `<h2>${tint(it.name ?? it.title)}</h2>` +
+      (it.date ? `<div class="pop-date">${md(it.date)}</div>` : "") + `<h2>${$list.dataset.tab === "schedule" ? esc(it.name ?? it.title) : tint(it.name ?? it.title)}</h2>` +
       (it.info ? `<dl>${it.info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "") +
       (it.image ? `<img src="${esc(it.image)}" alt="">` : "") +
       (it.wallet && isIOS ? `<a class="btn dark" href="${WALLET}">Apple 지갑 열기</a>` : "") +
