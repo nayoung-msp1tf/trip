@@ -51,7 +51,7 @@ const TRIP = {
         { flight: "bcn-opo", time: "00:00 도착" },
         { date: "2026-12-30", title: "" },
         { flight: "opo-bcn", time: "00:00 도착" },
-        { flight: "ke-in", holiday: true },
+        { flight: "ke-in", time: "17:00 (+1) 도착", holiday: true },
         { date: "2027-01-02", title: "인천 도착", time: "17:00 도착" }
       ]
     },
