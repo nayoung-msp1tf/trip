@@ -27,6 +27,48 @@ nav {
 }
 nav a {
   flex: 1; text-align: center; padding: 14px 0;
-  font-size: 13px; color: #999; text-decoration: none; white-space: nowrap;
+  font-size: 12px; color: #999; text-decoration: none; white-space: nowrap;
 }
 nav a.on { color: #111; font-weight: 700; }
+
+/* 버튼 기본 스타일 제거 */
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+
+/* 달력 */
+.cal {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+  background: #fff; border: 1px solid #eee; border-radius: 12px;
+  padding: 12px; margin-bottom: 16px;
+}
+.cal b { font-size: 12px; font-weight: 500; color: #999; text-align: center; padding-bottom: 6px; }
+.cal > span, .cal > button {
+  aspect-ratio: 1; display: grid; place-items: center;
+  font-size: 14px; border-radius: 50%; text-align: center;
+}
+.cal .has { background: #f0f0f0; font-weight: 700; }
+.cal .has:active { background: #e4e4e4; }
+.cal b:first-child, .cal .sun { color: #e5484d; }
+.cal b:last-child, .cal .sat { color: #3b6fe0; }
+
+/* 일정 목록 */
+.ev { flex-direction: row; align-items: center; gap: 14px; width: 100%; }
+.ev .date { font-size: 14px; color: #888; min-width: 40px; font-variant-numeric: tabular-nums; }
+.ev:active { background: #f3f3f3; }
+
+/* 팝업 */
+dialog {
+  margin: auto; border: 0; border-radius: 16px; padding: 24px; width: min(90vw, 360px);
+  box-shadow: 0 10px 40px rgba(0,0,0,.15);
+}
+dialog::backdrop { background: rgba(0,0,0,.3); }
+.pop-date { font-size: 13px; color: #888; }
+dialog h2 { font-size: 18px; margin: 4px 0 16px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 15px; }
+dt { color: #888; }
+.wallet, .close {
+  display: block; width: 100%; text-align: center; padding: 12px;
+  border-radius: 10px; margin-top: 20px; font-size: 15px; text-decoration: none;
+}
+.wallet { background: #111; color: #fff; }
+.wallet + .close { margin-top: 8px; }
+.close { background: #f3f3f3; }
