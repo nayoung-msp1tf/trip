@@ -47,14 +47,14 @@ nav.hidden { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-event
 @keyframes dock-in { from { transform: translateY(calc(100% + 40px)); opacity: 0; } }
 /* 좌우로 밀리는 영역: 위쪽 여백을 두어 튀어오르는 탭이 잘리지 않게 */
 .dock-scroll {
-  display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  display: flex; overflow-x: auto; scrollbar-width: none; touch-action: pan-x;
   padding: 30px 8px 8px; margin-top: -14px; border-radius: 0 0 20px 20px;
   -webkit-overflow-scrolling: touch;
 }
 .dock-scroll::-webkit-scrollbar { display: none; }
 nav a {
   flex: 0 0 auto; position: relative; text-align: center; padding: 10px 11px 12px;
-  font-size: 13px; color: #999; text-decoration: none; white-space: nowrap; scroll-snap-align: center;
+  font-size: 13px; color: #999; text-decoration: none; white-space: nowrap;
   transition: transform .25s cubic-bezier(.3,1.6,.5,1), color .2s;
   -webkit-tap-highlight-color: transparent;
 }

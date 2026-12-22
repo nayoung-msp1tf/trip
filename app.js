@@ -350,9 +350,15 @@
   const $dock = document.getElementById("dock");
   const $dockHandle = document.getElementById("dock-handle");
   let firstCenter = true;
+  // 선택 탭이 메뉴 양끝에 걸려 있을 때만 가운데로 옮김.
+  // 매번 움직이면 아이폰에서 메뉴가 미끄러지는 동안 다음 터치가 "멈춤"으로 먹혀서 탭이 안 눌린 것처럼 보임
   function centerActiveTab() {
     const active = $nav.querySelector(".on");
     if (!active) return;
+    const EDGE_GAP = 40;
+    const from = active.offsetLeft - $nav.scrollLeft, to = from + active.offsetWidth;
+    const visible = from >= EDGE_GAP && to <= $nav.clientWidth - EDGE_GAP;
+    if (!firstCenter && visible) return;
     const left = active.offsetLeft - ($nav.clientWidth - active.offsetWidth) / 2;
     $nav.scrollTo({ left, behavior: firstCenter ? "auto" : "smooth" });
     firstCenter = false;
