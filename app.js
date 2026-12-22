@@ -4,7 +4,6 @@
   const $title = document.getElementById("title");
   const $headNote = document.getElementById("headnote");   // 제목 오른쪽 안내
   const $nav = document.getElementById("tabs");
-  const $popup = document.getElementById("popup");
 
   const WALLET_URL = "shoebox://";  // Apple 지갑 앱을 여는 비공식 주소
   const isIOS = window.PREVIEW || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -49,24 +48,88 @@
     return "";
   }
 
+  // ── 동선 지도: 단순화한 구역 그림 위에 숙소 + 번호 점을 점선으로 연결 (그림을 직접 그려서 오프라인 OK)
+  const distM = ([a1, o1], [a2, o2]) => {
+    const R = 6371000, r = Math.PI / 180, dLa = (a2 - a1) * r, dLo = (o2 - o1) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+
+  function routeMap(item) {
+    const M = TRIP.map;
+    if (!item.route || !M) return "";
+    // 지도에 찍히는 단계만 1부터 번호: geo = 실제 좌표(거리·길찾기용), xy = 그림 위치
+    const used = item.route.filter(Array.isArray).map((s, i) => ({ geo: [s[1], s[2]], xy: M.spots[s[3]], n: i + 1 }))
+      .filter(x => x.xy);
+    if (used.length < 2) return "";
+    const [w, h] = M.size, u = w / 260;   // 화면 1px 크기 (그림 폭 260px 기준)
+    const pts = list => list.map(p => p.join(",")).join(" ");
+
+    const sea = M.sea.map(s => `<polygon points="${pts(s)}" fill="#a9d4f5"/>`).join("");
+    const areas = M.districts.map(([, color, , edge]) =>
+      `<polygon points="${pts(edge)}" fill="${color}" stroke="#fff" stroke-width="${2 * u}" stroke-linejoin="round"/>`).join("");
+    const labels = M.districts.map(([name, , [x, y]]) =>
+      `<text x="${x}" y="${y}" font-size="${8.5 * u}" font-weight="800" fill="#333" fill-opacity=".7" text-anchor="middle">${esc(name)}</text>`).join("");
+    const line = `<polyline points="${pts(used.map(x => x.xy))}" fill="none" stroke="#222" stroke-width="${1.6 * u}" stroke-dasharray="${4 * u} ${3 * u}" stroke-linecap="round"/>`;
+    const dots = used.map(({ xy: [x, y], n }) =>
+      `<circle cx="${x}" cy="${y}" r="${6.5 * u}" fill="#111" stroke="#fff" stroke-width="${1.3 * u}"/>` +
+      `<text x="${x}" y="${y + 2.9 * u}" font-size="${8 * u}" font-weight="700" fill="#fff" text-anchor="middle">${n}</text>`).join("");
+    const [hx, hy] = M.hotel;
+    const hotelMark = `<rect x="${hx - 7.5 * u}" y="${hy - 7.5 * u}" width="${15 * u}" height="${15 * u}" rx="${4 * u}" fill="#e5484d" stroke="#fff" stroke-width="${1.3 * u}"/>` +
+      `<text x="${hx}" y="${hy + 3.3 * u}" font-size="${9 * u}" font-weight="800" fill="#fff" text-anchor="middle">H</text>` +
+      `<text x="${hx - 10 * u}" y="${hy + 3 * u}" font-size="${8 * u}" font-weight="800" fill="#e5484d" text-anchor="end" stroke="#fff" stroke-width="${2.5 * u}" paint-order="stroke">숙소</text>`;
+
+    // 거리(직선 x1.3 ≈ 실제 길) · 도보 시간, 구글맵 길찾기
+    const walk = item.mode !== "transit";
+    const walked = used.slice(0, item.walkStops || (walk ? used.length : 0));   // 걷는 구간
+    const meters = walked.slice(1).reduce((s, x, i) => s + distM(walked[i].geo, x.geo), 0) * 1.3;
+    const walkText = `도보 ${(meters / 1000).toFixed(1)}km · ${Math.max(5, Math.round(meters / 75 / 5) * 5)}분`;
+    const summary = !walk ? "대중교통 이동" : item.walkStops ? `${walkText} → 대중교통` : walkText;
+    const ll = x => x.geo.join(",");
+    const way = used.slice(1, -1).map(ll).join("|");
+    const href = `https://www.google.com/maps/dir/?api=1&origin=${ll(used[0])}&destination=${ll(used.at(-1))}` +
+      (way ? `&waypoints=${encodeURIComponent(way)}` : "") + `&travelmode=${walk ? "walking" : "transit"}`;
+
+    return `<div class="route-map"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="동선 지도">` +
+      `<rect width="${w}" height="${h}" fill="#f1ede4"/>${sea}${areas}${labels}${line}${hotelMark}${dots}</svg>` +
+      `<div class="map-foot"><span>${summary}</span><a href="${href}" target="_blank" rel="noopener">지도에서 보기 ↗</a></div></div>`;
+  }
+
+  // 카드를 펼쳤을 때 보이는 내용: 항공 정보 · 동선 · 이미지 · 지갑 버튼
+  function detailOf(item) {
+    const info = when(item.info, `<dl>${(item.info || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
+    // 동선 목록: 지도에 찍히는 단계는 번호, 아닌 단계는 회색 점
+    let n = 0;
+    const route = when(item.route, `<ol class="route">${(item.route || []).map(step => {
+      const text = Array.isArray(step) ? step[0] : step;
+      return `<li${Array.isArray(step) ? ` class="num" data-n="${++n}"` : ""}>${esc(text)}</li>`;
+    }).join("")}</ol>` + routeMap(item));
+    const image = when(item.image, `<img src="${esc(item.image)}" alt="">`);
+    const wallet = when(item.wallet && isIOS, `<a class="btn dark" href="${WALLET_URL}">Apple 지갑 열기</a>`);
+    return info + route + image + wallet;
+  }
+
   function card(item, index, { plain = false, weekend = false } = {}) {
     const city = item.city && TRIP.cities[item.city];
-    const hasPopup = item.info || item.image;
+    const expandable = item.info || item.image || item.route;
     const title = plain ? esc(titleOf(item)) : colorPlaces(titleOf(item));
 
     const date = when(item.date, `<span class="date${dateClass(item, weekend)}">${monthDay(item.date)}</span>`);
     const logo = when(item.logo, `<span class="logo">${esc(item.logo)}</span>`);
     const cityLabel = when(city, `<span class="city ${city?.cls}">${city?.label}</span>`);
     const at = when(item.at, `<span class="at">${esc(item.at)}</span>`);
-    const sub = when(item.sub, `<span class="sub">${esc(item.sub)}</span>`);
+    // 일정 카드의 메모(sub)는 펼쳤을 때 카드 안에 보여줌
+    const subInDetail = plain && expandable;
+    const sub = when(item.sub && !subInDetail, `<span class="sub">${esc(item.sub)}</span>`);
     const time = when(item.time, `<span class="time">${esc(item.time)}</span>`);
-    const arrow = when(item.url || hasPopup, `<span class="go">${item.url ? "↗" : "›"}</span>`);
+    const arrow = when(item.url || expandable, `<span class="go">${item.url ? "↗" : "›"}</span>`);
 
     const name = `<span class="name${item.tentative ? " tent" : ""}">${cityLabel}${at}${title}</span>`;
     const inner = `${date}${logo}<span class="main">${name}${sub}</span>${time}${arrow}`;
 
     if (item.url) return `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener">${inner}</a>`;
-    if (hasPopup) return `<button class="item" data-i="${index}">${inner}</button>`;
+    if (expandable) return `<div class="exp" data-card="${index}"><button class="item" data-i="${index}">${inner}</button>` +
+      `<div class="detail"><div class="detail-in">${when(subInDetail && item.sub, `<p class="memo">${esc(item.sub)}</p>`)}${detailOf(item)}</div></div></div>`;
     return `<div class="item">${inner}</div>`;
   }
 
@@ -94,7 +157,7 @@
       periodClass
     ].filter(Boolean).join(" ");
     const label = day.getDate() === 1 ? `${day.getMonth() + 1}/1` : day.getDate();
-    return ev && (ev.info || ev.image)
+    return ev && (ev.info || ev.image || ev.route)
       ? `<button class="${classes}" data-i="${index}">${label}</button>`
       : `<span class="${classes}">${label}</span>`;
   }
@@ -262,12 +325,17 @@
 
   function render() {
     const tabId = location.hash.slice(1);
-    if ($popup.open && tabId !== $list.dataset.tab) $popup.close();
     const tab = tabById[tabId] || TRIP.tabs[0];
     $title.textContent = tab.label;
     $headNote.innerHTML = (tab.headNotice || []).map(line => `<p>${esc(line)}</p>`).join("");
     $list.innerHTML = renderers[tab.type || "list"](tab);
     $list.dataset.tab = tab.id;
+    if ($list.dataset.slide) {
+      $list.classList.remove("slide-left", "slide-right");
+      void $list.offsetWidth;   // 애니메이션 다시 시작
+      $list.classList.add("slide-" + $list.dataset.slide);
+      delete $list.dataset.slide;
+    }
     for (const a of $nav.children) a.classList.toggle("on", a.dataset.id === tab.id);
     centerActiveTab();
   }
@@ -293,15 +361,36 @@
   });
   $dockHandle.addEventListener("click", () => setDockHidden(false));
 
-  // ── 팝업
-  function openPopup(item) {
-    const title = $list.dataset.tab === "schedule" ? esc(titleOf(item)) : colorPlaces(titleOf(item));
-    const date = when(item.date, `<div class="pop-date">${monthDay(item.date)}</div>`);
-    const info = when(item.info, `<dl>${(item.info || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
-    const image = when(item.image, `<img src="${esc(item.image)}" alt="">`);
-    const wallet = when(item.wallet && isIOS, `<a class="btn dark" href="${WALLET_URL}">Apple 지갑 열기</a>`);
-    $popup.innerHTML = `<div class="pop-body">${date}<h2>${title}</h2>${info}${image}${wallet}<button class="btn close">닫기</button></div>`;
-    $popup.showModal();
+  // ── 본문을 좌우로 밀면 이전/다음 탭으로 (메뉴도 같이 따라감)
+  // 화면 가장자리에서 시작한 밀기는 아이폰 "뒤로 가기" 제스처라 제외
+  const EDGE = 24, MIN_SWIPE = 60;
+  let touchStart = null;
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    const blocked = e.touches.length > 1 || e.target.closest("nav, .dock-scroll") ||
+      t.clientX < EDGE || t.clientX > innerWidth - EDGE;
+    touchStart = blocked ? null : { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < MIN_SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // 세로 스크롤은 무시
+    const ids = TRIP.tabs.map(tab => tab.id);
+    const next = ids.indexOf($list.dataset.tab) + (dx < 0 ? 1 : -1);
+    if (next < 0 || next >= ids.length) return;
+    $list.dataset.slide = dx < 0 ? "left" : "right";   // 넘어가는 방향으로 살짝 미끄러지며 나타남
+    location.hash = ids[next];
+  }, { passive: true });
+
+  // ── 카드 펼치기/접기 (다시 그리지 않고 클래스만 바꿔서 부드럽게)
+  function toggleCard(index, forceOpen) {
+    const card = $list.querySelector(`[data-card="${index}"]`);
+    if (!card) return;
+    const open = forceOpen ?? !card.classList.contains("open");
+    card.classList.toggle("open", open);
+    if (forceOpen) card.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   // ── 클릭은 한 곳에서 처리 (이벤트 위임)
@@ -316,11 +405,9 @@
     const item = itemsOf(tabById[$list.dataset.tab])[target.dataset.i];
     // 항공 탭의 대한항공 항목: iPhone이면 바로 지갑으로
     if (item.wallet && isIOS && !window.PREVIEW && $list.dataset.tab === "flight") { location.href = WALLET_URL; return; }
-    openPopup(item);
-  });
-
-  $popup.addEventListener("click", e => {
-    if (e.target === $popup || e.target.classList.contains("close")) $popup.close();
+    // 달력 날짜를 누르면 그 날짜 카드를 펼치고 그쪽으로 이동, 카드를 누르면 펼치기/접기
+    if (target.closest(".cal")) toggleCard(target.dataset.i, true);
+    else toggleCard(target.dataset.i);
   });
 
   addEventListener("hashchange", render);

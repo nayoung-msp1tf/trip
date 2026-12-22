@@ -103,25 +103,30 @@ nav a.on::after {
 .cal b:first-child, .cal .sun { color: #e5484d; }
 .cal b:last-child, .cal .sat { color: #3b6fe0; }
 
-/* 팝업 */
-dialog {
-  margin: auto; border: 0; border-radius: 16px; padding: 0; width: min(90vw, 360px);
-  box-shadow: 0 10px 40px rgba(0,0,0,.15);
-}
-.pop-body { padding: 24px; }
-dialog::backdrop { background: rgba(0,0,0,.3); }
-.pop-date { font-size: 13px; color: #888; }
-dialog h2 { font-size: 18px; margin: 4px 0 16px; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 15px; }
+/* 펼치는 카드 */
+.exp { background: #fff; border: 1px solid #eee; border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+.exp > .item { border: 0; margin: 0; background: transparent; border-radius: 0; }
+.exp .go { transition: transform .25s; }
+.exp.open .go { transform: translateY(-50%) rotate(90deg); }
+.detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+.exp.open .detail { grid-template-rows: 1fr; }
+.detail-in { overflow: hidden; padding: 0 16px 0 74px; }
+.exp.open .detail-in { padding-bottom: 16px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 14px; }
 dt { color: #888; }
-dialog img { display: block; width: 100%; border-radius: 10px; border: 1px solid #eee; }
+.detail img { display: block; width: 100%; border-radius: 10px; border: 1px solid #eee; margin-top: 4px; }
 .btn {
   display: block; width: 100%; text-align: center; padding: 12px;
-  border-radius: 10px; margin-top: 20px; font-size: 15px; text-decoration: none;
+  border-radius: 10px; margin-top: 16px; font-size: 15px; text-decoration: none;
 }
-.btn + .btn { margin-top: 8px; }
 .btn.dark { background: #111; color: #fff; }
-.close { background: #f3f3f3; }
+/* 동선: 세로 점선 타임라인 */
+.route { list-style: none; padding: 0; margin: 0; font-size: 14px; color: #444; }
+.route li { position: relative; padding: 0 0 10px 18px; line-height: 1.5; }
+.route li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #bbb; }
+.route li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 16px; bottom: -2px; border-left: 1px dashed #ccc; }
+.route li:last-child { padding-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .detail, .exp .go { transition: none; } }
 
 /* 도시 색 */
 .city { font-weight: 600; margin-right: 6px; }
@@ -178,3 +183,20 @@ dialog img { display: block; width: 100%; border-radius: 10px; border: 1px solid
 .link-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 24px 16px; text-align: center; }
 .link-card .btn { margin: 0 0 14px; font-size: 16px; font-weight: 700; padding: 14px; }
 .link-card p { font-size: 13px; color: #888; line-height: 1.7; }
+
+/* 좌우로 밀어 탭 넘길 때 */
+.slide-left { animation: slide-from-right .25s ease-out; }
+.slide-right { animation: slide-from-left .25s ease-out; }
+@keyframes slide-from-right { from { transform: translateX(36px); opacity: 0; } }
+@keyframes slide-from-left { from { transform: translateX(-36px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .slide-left, .slide-right { animation: none; } }
+
+/* 동선 번호 + 지도 */
+.route li.num::before { content: attr(data-n); left: -1px; top: 3px; width: 15px; height: 15px; background: #111; color: #fff; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; }
+.route li.num { padding-left: 22px; }
+.route li:not(:last-child)::after { left: 6px; }
+.route-map { margin-top: 12px; }
+.route-map svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+.map-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: #888; }
+.map-foot a { color: #555; white-space: nowrap; }
+.memo { font-size: 13px; color: #888; margin-bottom: 10px; }
