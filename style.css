@@ -79,12 +79,21 @@ nav a.on::after {
 }
 /* 숨겼을 때 아래에 나오는 손잡이: 누르면 다시 올라옴 */
 #dock-handle {
-  position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
-  width: 64px; height: 22px; display: grid; place-items: center; opacity: 0; pointer-events: none;
-  transition: opacity .25s, transform .3s;
+  position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+  width: 72px; height: 44px; display: grid; place-items: center; opacity: 0; pointer-events: none;   /* 누르기 쉽게 넓은 터치 영역 */
+  transition: opacity .25s, transform .3s; -webkit-tap-highlight-color: transparent;
 }
-#dock-handle::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.25); }
+/* 위로 향한 세모: 다시 올리기 */
+#dock-handle::before {
+  content: ""; width: 0; height: 0;
+  border-left: 11px solid transparent; border-right: 11px solid transparent; border-bottom: 11px solid rgba(0,0,0,.35);
+}
 #dock-handle.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+/* 카드 위에서도 잘 보이게 작은 반투명 받침 */
+#dock-handle::after {
+  content: ""; position: absolute; inset: 6px 10px; z-index: -1; border-radius: 16px;
+  background: rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.1); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
 @media (prefers-reduced-motion: reduce) { nav, nav a, nav a.on { transition: none; animation: none; } }
 
 /* 달력 */
