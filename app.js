@@ -181,7 +181,7 @@
   const selectedCity = {};   // 탭별로 고른 도시
   const today = toDateKey(new Date());
   const todayCity = (TRIP.cityByDate || []).find(p => today >= p.from && today <= p.to)?.city;
-  const MUST_LABEL = "⭐ 필수";
+  const MUST_LABEL = "⭐ 추천";
 
   // 링크 값: "0x..:0x.." = 내 구글맵 저장 장소 / "http..." = 그대로 / 그 밖의 글자 = 구글맵 검색
   function placeLink(linkValue, name, cityKey) {
@@ -203,28 +203,34 @@
     return value;
   }
 
-  function hoursInfo(name) {
-    const info = TRIP.hours?.[name];
+  // 영업 정보 2줄: 운영 시간 / 휴무 정보(정기 휴무 + 앞으로 남은 특별한 날). 키는 구글맵 장소 id
+  function hoursInfo(placeId) {
+    const info = TRIP.hours?.[placeId];
     if (!info) return { line: "", badge: "", closed: false };
-    const base = info.base || "";
-    const special = k => shortHours(info[k], base);
+    const [openHours, ...closedDays] = (info.base || "").split(" · ");
+    const hasTime = /\d/.test(openHours);   // "임시 휴업 중"처럼 시간이 없으면 휴무 줄로
+    const special = k => shortHours(info[k], info.base || "");
     const upcoming = Object.keys(info).filter(k => k !== "base" && k > today).sort()
       .map(k => `${monthDay(k)} ${special(k)}`);
-    // 평소 시간 한 줄 + 특별한 날 한 줄. 조각마다 줄바꿈 안 되게 묶어서 "12/26 / ~01:00"처럼 끊기지 않게
+    // 조각마다 줄바꿈 안 되게 묶어서 "12/26 / ~01:00"처럼 끊기지 않게
     const join = parts => parts.filter(Boolean).map(s => `<span class="nw">${esc(s)}</span>`).join(" · ");
-    const baseLine = join(base.split(" · "));
-    const specialLine = join(upcoming);
+    const timeLine = join(hasTime ? [openHours] : []);
+    const offLine = join([...(hasTime ? [] : [openHours]), ...closedDays, ...upcoming]);
     const todayValue = info[today];
     return {
-      line: when(baseLine, `<span class="hours">${baseLine}</span>`) + when(specialLine, `<span class="hours">${specialLine}</span>`),
+      line: when(timeLine, `<span class="hours">${timeLine}</span>`) + when(offLine, `<span class="hours">${offLine}</span>`),
       badge: when(todayValue, `<span class="today">오늘 ${esc(todayValue && special(today))}</span>`),
       closed: todayValue === "휴무"
     };
   }
 
-  function guideRow(cityKey, [name, note, linkValue, must]) {
+  function guideRow(cityKey, [name, rawNote, linkValue, mustFlag]) {
+    // 구글맵 메모에 "(추천)"이 있으면 추천 배지를 달고, 메모에서는 "(추천)" 글씨를 뺌
+    const recommended = /\(추천\)/.test(rawNote || "");
+    const note = (rawNote || "").replace(/\(추천\)\s*[,.]?\s*/g, "").trim();
+    const must = mustFlag || recommended;
     const href = placeLink(linkValue, name, cityKey);
-    const hours = hoursInfo(name);
+    const hours = hoursInfo(linkValue);
     const noteLine = when(note, `<span class="sub">${esc(note)}</span>`);
     const text = `<span class="main"><span class="name">${esc(name)}</span>${noteLine}${hours.line}</span>`;
     const badges = hours.badge + when(must, `<span class="must">${MUST_LABEL}</span>`);
