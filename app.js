@@ -252,8 +252,13 @@
     return `<div class="fx-card">${fxHeader()}${button}</div>${when(fx.rate, `<div class="group">${rows}</div>`)}`;
   }
 
+  // ── 링크 탭(메모): 큰 버튼 하나. 새 탭 없이 이동해야 아이폰에서 메모 앱으로 바로 열림
+  const renderLink = tab =>
+    `<div class="link-card"><a class="btn dark" href="${esc(tab.url)}">${esc(tab.button)}</a>` +
+    `${(tab.desc || []).map(line => `<p>${esc(line)}</p>`).join("")}</div>`;
+
   // ── 화면 그리기
-  const renderers = { schedule: renderSchedule, list: renderList, guide: renderGuide, fx: renderFx };
+  const renderers = { schedule: renderSchedule, list: renderList, guide: renderGuide, fx: renderFx, link: renderLink };
 
   function render() {
     const tabId = location.hash.slice(1);
@@ -264,7 +269,29 @@
     $list.innerHTML = renderers[tab.type || "list"](tab);
     $list.dataset.tab = tab.id;
     for (const a of $nav.children) a.classList.toggle("on", a.dataset.id === tab.id);
+    centerActiveTab();
   }
+
+  // ── 하단 메뉴(Dock): 선택 탭을 가운데로, 본문을 터치하면 숨기고 다시 터치하면 보이기
+  const $dock = document.getElementById("dock");
+  const $dockHandle = document.getElementById("dock-handle");
+  let firstCenter = true;
+  function centerActiveTab() {
+    const active = $nav.querySelector(".on");
+    if (!active) return;
+    const left = active.offsetLeft - ($nav.clientWidth - active.offsetWidth) / 2;
+    $nav.scrollTo({ left, behavior: firstCenter ? "auto" : "smooth" });
+    firstCenter = false;
+  }
+  const setDockHidden = hidden => {
+    $dock.classList.toggle("hidden", hidden);
+    $dockHandle.classList.toggle("show", hidden);
+  };
+  document.addEventListener("click", e => {
+    if (e.target.closest("a, button, input, textarea, select, dialog, nav")) return;   // 눌러서 동작하는 곳은 제외
+    setDockHidden(!$dock.classList.contains("hidden"));
+  });
+  $dockHandle.addEventListener("click", () => setDockHidden(false));
 
   // ── 팝업
   function openPopup(item) {

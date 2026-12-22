@@ -256,6 +256,13 @@ const TRIP = {
         ]
       }
     },
-    { id: "fx", label: "환율", type: "fx", amounts: [1, 5, 10, 15, 30, 50, 100] }
+    { id: "fx", label: "환율", type: "fx", amounts: [1, 5, 10, 15, 30, 50, 100] },
+    {
+      // 아이폰 메모 앱의 공유 메모로 바로 연결 (초대된 사람만 열림)
+      id: "memo", label: "메모", type: "link",
+      url: "https://www.icloud.com/notes/054K71MzYA5AZsBYCwKB-RZCg",
+      button: "📝 공유 메모 열기",
+      desc: ["둘이 같이 쓰는 아이폰 메모예요", "초대받은 사람만 열 수 있어요"]
+    }
   ]
 };
