@@ -179,8 +179,10 @@
 
   // ── 가이드 탭(맛집/투어/마트/시체스): 도시 전환 + 섹션별 목록
   const selectedCity = {};   // 탭별로 고른 도시
-  const today = toDateKey(new Date());
-  const todayCity = (TRIP.cityByDate || []).find(p => today >= p.from && today <= p.to)?.city;
+  // 오늘 날짜는 휴대폰 시간대와 상관없이 현지(스페인) 기준. 포르투는 1시간 느리지만 날짜는 자정 전후 1시간만 차이
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+  const now = Date.now();
+  const todayCity = (TRIP.cityByTime || []).find(p => now >= Date.parse(p.from) && now < Date.parse(p.to))?.city;
   const MUST_LABEL = "⭐ 추천";
 
   // 링크 값: "0x..:0x.." = 내 구글맵 저장 장소 / "http..." = 그대로 / 그 밖의 글자 = 구글맵 검색
