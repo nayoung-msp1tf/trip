@@ -1,8 +1,8 @@
 // 서비스워커: 인터넷이 되면 최신 파일을 받아 쓰면서 휴대폰에 저장, 안 되면 저장본으로 열기
-const CACHE = "trip-v1";
+const CACHE = "trip-v2";
 const CORE = [
   "./", "index.html", "style.css", "app.js", "data.js", "manifest.json",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "img/sample.svg"
+  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"
 ];
 const TIMEOUT_MS = 3000;  // 이 시간 안에 응답이 없으면 저장본 사용
 

@@ -58,9 +58,9 @@
   function routeMap(item) {
     const M = TRIP.map;
     if (!item.route || !M) return "";
-    // 지도에 찍히는 단계만 1부터 번호: geo = 실제 좌표(거리·길찾기용), xy = 그림 위치
-    const used = item.route.filter(Array.isArray).map((s, i) => ({ geo: [s[1], s[2]], xy: M.spots[s[3]], n: i + 1 }))
-      .filter(x => x.xy);
+    // 번호는 목록과 같게 (첫 단계부터 1): geo = 실제 좌표(거리·길찾기용), xy = 그림 위치
+    const used = item.route.map((s, i) => Array.isArray(s) && { geo: [s[1], s[2]], xy: M.spots[s[3]], n: i + 1 })
+      .filter(x => x && x.xy);
     if (used.length < 2) return "";
     const [w, h] = M.size, u = w / 260;   // 화면 1px 크기 (그림 폭 260px 기준)
     const pts = list => list.map(p => p.join(",")).join(" ");
@@ -98,11 +98,10 @@
   // 카드를 펼쳤을 때 보이는 내용: 항공 정보 · 동선 · 이미지 · 지갑 버튼
   function detailOf(item) {
     const info = when(item.info, `<dl>${(item.info || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
-    // 동선 목록: 지도에 찍히는 단계는 번호, 아닌 단계는 회색 점
-    let n = 0;
-    const route = when(item.route, `<ol class="route">${(item.route || []).map(step => {
+    // 동선 목록: 모든 단계에 1부터 번호
+    const route = when(item.route, `<ol class="route">${(item.route || []).map((step, i) => {
       const text = Array.isArray(step) ? step[0] : step;
-      return `<li${Array.isArray(step) ? ` class="num" data-n="${++n}"` : ""}>${esc(text)}</li>`;
+      return `<li class="num" data-n="${i + 1}">${esc(text)}</li>`;
     }).join("")}</ol>` + routeMap(item));
     const image = when(item.image, `<img src="${esc(item.image)}" alt="">`);
     const wallet = when(item.wallet && isIOS, `<a class="btn dark" href="${WALLET_URL}">Apple 지갑 열기</a>`);
@@ -120,7 +119,8 @@
     const at = when(item.at, `<span class="at">${esc(item.at)}</span>`);
     // 일정 카드의 메모(sub)는 펼쳤을 때 카드 안에 보여줌
     const subInDetail = plain && expandable;
-    const sub = when(item.sub && !subInDetail, `<span class="sub">${esc(item.sub)}</span>`);
+    const subLines = [].concat(item.sub || []);   // 메모는 한 줄 또는 여러 줄(배열)
+    const sub = when(item.sub && !subInDetail, `<span class="sub">${subLines.map(esc).join("<br>")}</span>`);
     const time = when(item.time, `<span class="time">${esc(item.time)}</span>`);
     const arrow = when(item.url || expandable, `<span class="go">${item.url ? "↗" : "›"}</span>`);
 
@@ -129,7 +129,7 @@
 
     if (item.url) return `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener">${inner}</a>`;
     if (expandable) return `<div class="exp" data-card="${index}"><button class="item" data-i="${index}">${inner}</button>` +
-      `<div class="detail"><div class="detail-in">${when(subInDetail && item.sub, `<p class="memo">${esc(item.sub)}</p>`)}${detailOf(item)}</div></div></div>`;
+      `<div class="detail"><div class="detail-in">${when(subInDetail && item.sub, subLines.map(line => `<p class="memo">${esc(line)}</p>`).join(""))}${detailOf(item)}</div></div></div>`;
     return `<div class="item">${inner}</div>`;
   }
 
@@ -259,7 +259,7 @@
     }
     const intro = when(tab.intro?.[cityKey], `<div class="intro">${(tab.intro?.[cityKey] || []).map(line => `<p>${esc(line)}</p>`).join("")}</div>`);
     const body = sections.map(([heading, places]) =>
-      `<h3 class="sec">${esc(heading)}</h3><div class="group">${places.map(p => guideRow(cityKey, p)).join("")}</div>`
+      `<h3 class="sec">${esc(heading)}</h3><div class="group">${places.length ? places.map(p => guideRow(cityKey, p)).join("") : `<div class="row empty">아직 없어요</div>`}</div>`
     ).join("");
     return header + intro + body;
   }
@@ -326,15 +326,22 @@
     `<div class="link-card"><a class="btn dark" href="${esc(tab.url)}">${esc(tab.button)}</a>` +
     `${(tab.desc || []).map(line => `<p>${esc(line)}</p>`).join("")}</div>`;
 
+  const BAG_ICON = `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M5.5 8h13l1 13h-15l1-13Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+
   // ── 화면 그리기
   const renderers = { schedule: renderSchedule, list: renderList, guide: renderGuide, fx: renderFx, link: renderLink };
 
   function render() {
     const tabId = location.hash.slice(1);
+    if ($popup?.open) $popup.close();
     const tab = tabById[tabId] || TRIP.tabs[0];
     $title.textContent = tab.label;
-    $headNote.innerHTML = (tab.headNotice || []).map(line => `<p>${esc(line)}</p>`).join("");
     $list.innerHTML = renderers[tab.type || "list"](tab);
+    // 쇼핑백 버튼 색 = 지금 고른 도시 색 (바르셀로나 주황, 포르투 초록)
+    const cityCls = TRIP.cities[selectedCity[tab.id]]?.cls || "";
+    $headNote.innerHTML = tab.headButton
+      ? `<button class="head-btn ${cityCls}" data-head aria-label="${esc(tab.headButton.title)}">${BAG_ICON}</button>`
+      : (tab.headNotice || []).map(line => `<p>${esc(line)}</p>`).join("");
     $list.dataset.tab = tab.id;
     if ($list.dataset.slide) {
       $list.classList.remove("slide-left", "slide-right");
@@ -404,6 +411,23 @@
     card.classList.toggle("open", open);
     if (forceOpen) card.scrollIntoView({ behavior: "smooth", block: "center" });
   }
+
+  // ── 제목 오른쪽 버튼 팝업 (예: 마트 쇼핑 리스트)
+  const $popup = document.getElementById("popup");
+  $headNote.addEventListener("click", e => {
+    if (!e.target.closest("[data-head]")) return;
+    const tabId = $list.dataset.tab;
+    const { title, cities } = tabById[tabId].headButton;
+    const city = TRIP.cities[selectedCity[tabId]];
+    const items = cities[selectedCity[tabId]] || [];
+    const rows = items.map(([name, where, note]) =>
+      `<li><b>${esc(name)}</b><span class="where">${esc(where)}</span>${when(note, `<span class="pop-note">${esc(note)}</span>`)}</li>`).join("");
+    $popup.innerHTML = `<div class="pop-body"><h2>${esc(title)}${when(city, ` <span class="${city?.cls}">· ${esc(city?.label)}</span>`)}</h2><ul class="shop-list">${rows}</ul><button class="btn close">닫기</button></div>`;
+    $popup.showModal();
+  });
+  $popup.addEventListener("click", e => {
+    if (e.target === $popup || e.target.classList.contains("close")) $popup.close();
+  });
 
   // ── 클릭은 한 곳에서 처리 (이벤트 위임)
   $list.addEventListener("click", e => {
